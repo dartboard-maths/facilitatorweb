@@ -30,6 +30,7 @@ export type SchoolQuery = {
 };
 
 const FALLBACK_CENTER = { latitude: -33.9249, longitude: 18.4241 };
+const SCHOOL_FOCUS_ZOOM = 13;
 const UNKNOWN = "—";
 const THEME_KEY = "dbm-inspector-theme";
 const LIGHT_MAP = "mapbox://styles/mapbox/streets-v12";
@@ -308,7 +309,7 @@ export function SchoolMap({
       container: mapContainerRef.current,
       style: initialStyle,
       center: [focus.longitude, focus.latitude],
-      zoom: pins.length === 1 ? 14 : 4,
+      zoom: linkedPin || pins.length === 1 ? SCHOOL_FOCUS_ZOOM : 4,
     });
     map.addControl(new mapboxgl.NavigationControl(), "top-right");
     const markers = new Map<string, mapboxgl.Marker>();
@@ -319,12 +320,16 @@ export function SchoolMap({
       marker.getElement().style.cursor = "pointer";
       marker.getElement().addEventListener("click", () => {
         selectRef.current(pin.id);
-        map.flyTo({ center: [pin.longitude, pin.latitude], zoom: 14, essential: true });
+        map.flyTo({ center: [pin.longitude, pin.latitude], zoom: SCHOOL_FOCUS_ZOOM, essential: true });
       });
       markers.set(pin.id, marker);
     });
     markersRef.current = markers;
     map.on("load", () => {
+      if (linkedPin) {
+        map.jumpTo({ center: [linkedPin.longitude, linkedPin.latitude], zoom: SCHOOL_FOCUS_ZOOM });
+        return;
+      }
       if (pins.length > 1) {
         frameSchools(map, pins, 0);
       }
