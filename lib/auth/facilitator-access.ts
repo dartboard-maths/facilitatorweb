@@ -1,3 +1,5 @@
+import { resolveMoodleSsoEntryUrl } from "./moodle-sso";
+
 export type FacilitatorAccessSession = {
   isFacilitatorCertified?: boolean;
 };
@@ -12,8 +14,10 @@ export function getMoodleFacilitatorCourseUrl(): string {
     return explicit;
   }
 
-  const entryUrl = process.env.MOODLE_SSO_ENTRY_URL?.trim();
-  if (!entryUrl) {
+  let entryUrl = "";
+  try {
+    entryUrl = resolveMoodleSsoEntryUrl();
+  } catch {
     return "";
   }
 

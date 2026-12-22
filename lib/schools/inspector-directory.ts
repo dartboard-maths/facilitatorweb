@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { resolveMoodleSsoEntryUrl } from "../auth/moodle-sso";
 
 export type InspectorSchoolPin = {
   id: string;
@@ -47,12 +48,8 @@ function canonicalQuery(params: Record<string, string>): string {
 }
 
 function moodleOrigin(): string | null {
-  const entry = process.env.MOODLE_SSO_ENTRY_URL?.trim();
-  if (!entry) {
-    return null;
-  }
   try {
-    return new URL(entry).origin;
+    return new URL(resolveMoodleSsoEntryUrl()).origin;
   } catch {
     return null;
   }
