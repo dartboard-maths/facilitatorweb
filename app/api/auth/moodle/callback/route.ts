@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  identityOriginFromRequest,
   isTimestampValid,
   sanitizeNextPath,
+  signInErrorPath,
   verifyMoodleSsoSignature,
   verifyMoodleSsoSignatureV2,
 } from "../../../../../lib/auth/moodle-sso";
@@ -87,12 +89,18 @@ export async function GET(request: NextRequest) {
   const firstName = moodleFirstName || derivedNameParts.firstName;
   const lastName = moodleLastName || derivedNameParts.lastName;
 
+  const identityOrigin = identityOriginFromRequest({
+    queryOrigin: request.nextUrl.searchParams.get("origin"),
+    referer: request.headers.get("referer"),
+    originHeader: request.headers.get("origin"),
+  });
+
   if (!email || !moodleUserId || !signature) {
-    return NextResponse.redirect(new URL("/sign-in?error=missing_sso_params", request.nextUrl.origin));
+    return NextResponse.redirect(new URL(signInErrorPath("missing_sso_params", identityOrigin), request.nextUrl.origin));
   }
 
   if (!isTimestampValid(timestamp)) {
-    return NextResponse.redirect(new URL("/sign-in?error=expired_sso_token", request.nextUrl.origin));
+    return NextResponse.redirect(new URL(signInErrorPath("expired_sso_token", identityOrigin), request.nextUrl.origin));
   }
 
   const isValidSignature = verifyMoodleSsoSignature({
@@ -106,7 +114,7 @@ export async function GET(request: NextRequest) {
   });
 
   if (!isValidSignature) {
-    return NextResponse.redirect(new URL("/sign-in?error=invalid_sso_signature", request.nextUrl.origin));
+    return NextResponse.redirect(new URL(signInErrorPath("invalid_sso_signature", identityOrigin), request.nextUrl.origin));
   }
 
   let isFacilitatorCertified = false;
@@ -122,7 +130,7 @@ export async function GET(request: NextRequest) {
       signature: signatureV2,
     });
     if (!isValidSignatureV2) {
-      return NextResponse.redirect(new URL("/sign-in?error=invalid_sso_signature", request.nextUrl.origin));
+      return NextResponse.redirect(new URL(signInErrorPath("invalid_sso_signature", identityOrigin), request.nextUrl.origin));
     }
     isFacilitatorCertified = facilitatorCertifiedParam;
   }
@@ -132,7 +140,7 @@ export async function GET(request: NextRequest) {
   try {
     admin = createAdminClient();
   } catch {
-    return NextResponse.redirect(new URL("/sign-in?error=missing_service_role_key", request.nextUrl.origin));
+    return NextResponse.redirect(new URL(signInErrorPath("missing_service_role_key", identityOrigin), request.nextUrl.origin));
   }
 
   const primaryUserPayload = {
@@ -171,7 +179,7 @@ export async function GET(request: NextRequest) {
   }
 
   if (userUpsertError) {
-    return NextResponse.redirect(new URL("/sign-in?error=profile_sync_failed", request.nextUrl.origin));
+    return NextResponse.redirect(new URL(signInErrorPath("profile_sync_failed", identityOrigin), request.nextUrl.origin));
   }
 
   const rawSchoolProfilesB64 = request.nextUrl.searchParams.get("dbm_school_profiles_b64");

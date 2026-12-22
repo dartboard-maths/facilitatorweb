@@ -1,12 +1,15 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { CmsPageRenderer } from "../../components/cms/CmsPageRenderer";
 import { getCmsPageBySlug } from "../../lib/cms/contentful";
 import { getMarketplaceSession } from "../../lib/auth/session";
+import { identityOriginFromRequest, marketplaceStartPath } from "../../lib/auth/moodle-sso";
 
 type SignInPageProps = {
   searchParams?: {
     next?: string;
     error?: string;
+    origin?: string;
   };
 };
 
@@ -34,7 +37,13 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
   const nextPath =
     searchParams?.next && searchParams.next.startsWith("/") ? searchParams.next : "/role-select";
   const errorText = searchParams?.error ? errorLabels[searchParams.error] : null;
-  const moodleStartUrl = `/api/auth/moodle/start?next=${encodeURIComponent(nextPath)}`;
+  const headerStore = headers();
+  const identityOrigin = identityOriginFromRequest({
+    queryOrigin: searchParams?.origin,
+    referer: headerStore.get("referer"),
+    originHeader: headerStore.get("origin"),
+  });
+  const moodleStartUrl = marketplaceStartPath(nextPath, identityOrigin);
 
   return (
     <main>

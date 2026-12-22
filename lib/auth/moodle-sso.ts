@@ -3,6 +3,12 @@ import crypto from "node:crypto";
 const LOCAL_MOODLE_SSO_ENTRY_URL =
   "https://localhost:8444/local/wpsso/marketplace.php";
 
+const DEFAULT_LMS_SSO_ORIGINS = [
+  "https://dbm-lms.jixjansen.workers.dev",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+] as const;
+
 function requireServerEnv(value: string | undefined, name: string): string {
   if (!value) {
     throw new Error(`Missing ${name}`);
@@ -40,6 +46,84 @@ export function resolveMoodleSsoEntryUrl(requestHost?: string | null): string {
 
 export function getMoodleSsoEntryUrl(requestHost?: string | null): string {
   return resolveMoodleSsoEntryUrl(requestHost);
+}
+
+export function normaliseHttpOrigin(value: string | null | undefined): string | null {
+  const candidate = (value ?? "").trim();
+  if (!candidate) {
+    return null;
+  }
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return null;
+    }
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+function allowedLmsSsoOrigins(): string[] {
+  const configured = (process.env.LMS_SSO_ORIGINS ?? "")
+    .split(",")
+    .map((entry) => normaliseHttpOrigin(entry))
+    .filter((entry): entry is string => entry !== null);
+  return configured.length > 0 ? configured : [...DEFAULT_LMS_SSO_ORIGINS];
+}
+
+export function isLmsSsoOrigin(value: string | null | undefined): boolean {
+  const origin = normaliseHttpOrigin(value);
+  if (!origin) {
+    return false;
+  }
+  return allowedLmsSsoOrigins().includes(origin);
+}
+
+export function resolveMarketplaceSsoEntryUrl(input: {
+  requestHost?: string | null;
+  identityOrigin?: string | null;
+}): string {
+  const identityOrigin = normaliseHttpOrigin(input.identityOrigin);
+  if (identityOrigin && isLmsSsoOrigin(identityOrigin)) {
+    return `${identityOrigin}/local/wpsso/marketplace.php`;
+  }
+  return resolveMoodleSsoEntryUrl(input.requestHost);
+}
+
+export function identityOriginFromRequest(input: {
+  queryOrigin?: string | null;
+  referer?: string | null;
+  originHeader?: string | null;
+}): string | null {
+  const candidates = [input.queryOrigin, input.referer, input.originHeader];
+  for (const candidate of candidates) {
+    const origin = normaliseHttpOrigin(candidate);
+    if (origin && isLmsSsoOrigin(origin)) {
+      return origin;
+    }
+  }
+  return null;
+}
+
+export function marketplaceStartPath(nextPath: string, identityOrigin?: string | null): string {
+  const params = new URLSearchParams();
+  params.set("next", nextPath);
+  const origin = normaliseHttpOrigin(identityOrigin);
+  if (origin && isLmsSsoOrigin(origin)) {
+    params.set("origin", origin);
+  }
+  return `/api/auth/moodle/start?${params.toString()}`;
+}
+
+export function signInErrorPath(error: string, identityOrigin?: string | null): string {
+  const params = new URLSearchParams();
+  params.set("error", error);
+  const origin = normaliseHttpOrigin(identityOrigin);
+  if (origin && isLmsSsoOrigin(origin)) {
+    params.set("origin", origin);
+  }
+  return `/sign-in?${params.toString()}`;
 }
 
 export function verifyMoodleSsoSignature(input: {
