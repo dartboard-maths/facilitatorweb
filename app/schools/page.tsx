@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SchoolMap, type SchoolQuery } from "../../components/school/SchoolMap";
+import { identityOriginFromRequest, marketplaceStartPath } from "../../lib/auth/moodle-sso";
 import { getMarketplaceSession } from "../../lib/auth/session";
 import { fetchInspectorSchools } from "../../lib/schools/inspector-directory";
 import { fetchPublicSchools } from "../../lib/schools/public-directory";
@@ -11,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 type SchoolsPageProps = {
-  searchParams?: SchoolQuery & { sso?: string };
+  searchParams?: SchoolQuery & { sso?: string; origin?: string };
 };
 
 function schoolsNextPath(query: SchoolQuery): string {
@@ -26,9 +28,15 @@ function schoolsNextPath(query: SchoolQuery): string {
 }
 
 export default async function SchoolsPage({ searchParams }: SchoolsPageProps) {
-  const { sso, ...query } = searchParams ?? {};
+  const { sso, origin, ...query } = searchParams ?? {};
   if (sso === "1") {
-    redirect(`/api/auth/moodle/start?next=${encodeURIComponent(schoolsNextPath(query))}`);
+    const headerStore = headers();
+    const identityOrigin = identityOriginFromRequest({
+      queryOrigin: origin,
+      referer: headerStore.get("referer"),
+      originHeader: headerStore.get("origin"),
+    });
+    redirect(marketplaceStartPath(schoolsNextPath(query), identityOrigin));
   }
   const session = await getMarketplaceSession();
   if (!session) {
