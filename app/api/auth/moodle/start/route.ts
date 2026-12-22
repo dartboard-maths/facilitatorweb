@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   const callbackUrl = new URL("/api/auth/moodle/callback", request.nextUrl.origin);
   callbackUrl.searchParams.set("next", nextPath);
 
-  const moodleSsoUrl = new URL(getMoodleSsoEntryUrl());
+  const moodleSsoUrl = new URL(getMoodleSsoEntryUrl(request.nextUrl.hostname));
   moodleSsoUrl.searchParams.set("redirect", callbackUrl.toString());
   moodleSsoUrl.searchParams.set("next", nextPath);
 
